@@ -249,6 +249,19 @@ footer.tiny{color:#e6fbf8!important;text-shadow:0 1px 3px rgba(20,10,30,.5)}
 .menu-list li span:last-child{font-weight:700;color:var(--lagoon);white-space:nowrap}
 .course{margin-bottom:14px}
 .course .tag{margin:2px 4px 2px 0}
+/* private travel page */
+.tl{list-style:none;padding:0;margin:0}
+.tl li{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.tl li:first-child{border-top:0}
+.tl .d{flex:none;width:62px;text-align:center;background:var(--lagoon);color:#fff;border-radius:12px;padding:6px 4px;line-height:1.1}
+.tl .d b{display:block;font-family:Fraunces,serif;font-size:22px}
+.tl .d span{font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.tl .d.out{background:var(--coral)}
+.tl .who{font-weight:700;font-size:15px}
+.tl .fl{font-size:13.5px;color:var(--muted);margin-top:2px}
+.party h3{font-size:19px}
+.party .row{font-size:14.5px;margin-top:6px;line-height:1.5}
+.lock{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#7a5a17;background:#fff3df;border:1px solid var(--gold);border-radius:99px;padding:4px 10px}
 /* home buttons */
 .homebtn{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:12px;background:rgba(30,18,10,.55);border:1px solid rgba(255,214,140,.55);color:#ffd98f;font-weight:700;font-size:14px;text-decoration:none}
 .backhome{display:flex;justify-content:center;padding:6px 20px 4px}
@@ -703,6 +716,19 @@ footer.tiny{text-align:center;color:var(--muted);font-size:12px;padding:10px 20p
   <div class="note">📍 Distances are approximate by road from Wildflower. Check prices and availability on each hotel's website or your favourite booking site.</div>
 </section>
 
+<!-- PRIVATE TRAVEL -->
+<section class="view pad" id="v-travel">
+  <div class="eyebrow">Only visible to Pete</div>
+  <div class="sec-h"><h2>Guest travel plans</h2></div>
+  <div id="travel-private" class="card"><p style="margin:0;font-size:14.5px">🔒 This page is private.</p></div>
+  <div id="travel-body" class="hidden">
+    <p style="margin:0 0 12px"><span class="lock">🔒 Private: only you can see this page</span></p>
+    <div class="card"><h3 style="font-size:19px;margin-bottom:4px">🛬 Arrivals</h3><ul class="tl" id="tr-arr"></ul></div>
+    <div class="card"><h3 style="font-size:19px;margin-bottom:4px">🛫 Departures</h3><ul class="tl" id="tr-dep"></ul></div>
+    <div id="tr-parties"></div>
+  </div>
+</section>
+
 <!-- BARS -->
 <section class="view pad" id="v-bars">
   <a href="#todo" class="backlink">← Things to Do</a>
@@ -1004,6 +1030,7 @@ footer.tiny{text-align:center;color:var(--muted);font-size:12px;padding:10px 20p
   <a href="#rsvp" data-tab="rsvp"><span class="ic">💌</span><span>RSVP<small>Attendance & dietary needs</small></span></a>
   <a href="#photos" data-tab="photos"><span class="ic">📸</span><span>Photo wall<small>Share your shots live</small></span></a>
   <a href="#todo" data-tab="todo"><span class="ic">🧭</span><span>Bali Things to Do<small>Spa, yoga, surf, golf, bars &amp; beaches</small></span></a>
+  <a href="#travel" data-tab="travel" id="menu-travel" class="hidden"><span class="ic">🔒</span><span>Guest travel plans<small>Private: only you see this</small></span></a>
   <a href="#tips" data-tab="tips"><span class="ic">🌺</span><span>Bali tips<small>Grab, Gojek & dress codes</small></span></a>
 </nav></header>
 <div class="scrim" id="scrim"></div>
@@ -1062,7 +1089,7 @@ const toast = m => { const t=$("#toast"); t.textContent=m; t.classList.add("show
 const mapsURL = ev => ev.mapUrl || "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent((/TB[AC]/.test(ev.venue)?"":ev.venue+", ")+ev.area+", Bali");
 
 /* ---------- routing ---------- */
-const VIEWS=["home","welcome","saturday","studio","sundays","schedule","map","rsvp","photos","tips","todo","spa","yoga","surf","golf","bars","beaches","stay"];
+const VIEWS=["home","welcome","saturday","studio","sundays","schedule","map","rsvp","photos","tips","todo","spa","yoga","surf","golf","bars","beaches","stay","travel"];
 function route(){
   const h=(location.hash||"#home").slice(1); const v=VIEWS.includes(h)?h:"home";
   VIEWS.forEach(n=>$("#v-"+n).classList.toggle("on",n===v));
@@ -1416,6 +1443,45 @@ async function renderOwner(docs){
   };
 }
 
+/* ---------- private travel (owner only, data in protected storage) ---------- */
+function fmtDay(iso){ const d=new Date(iso+"T12:00:00+08:00"); return {day:d.getDate(), mon:d.toLocaleString("en",{month:"short"}), wd:d.toLocaleString("en",{weekday:"short"})}; }
+function renderTravel(data){
+  const parties=(data&&data.parties)||[];
+  const arr=[],dep=[];
+  parties.forEach(p=>{ (p.flights||[]).forEach(f=>{ (f.dir==="in"?arr:dep).push({...f, who:p.name}); }); });
+  const sortf=(a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||""));
+  arr.sort(sortf); dep.sort(sortf);
+  function fill(ul,list,cls){
+    ul.textContent="";
+    if(!list.length){ ul.append(el("li",null,"Nothing yet")); return; }
+    list.forEach(f=>{
+      const li=el("li"); const d=fmtDay(f.date); const box=el("div","d"+(cls?" "+cls:""));
+      box.append(el("span",null,d.wd)); box.append(el("b",null,String(d.day))); box.append(el("span",null,d.mon));
+      const t=el("div"); t.append(el("div","who",f.who));
+      t.append(el("div","fl",[f.flight,f.route,f.time].filter(Boolean).join(" · ")));
+      if(f.note) t.append(el("div","fl",f.note));
+      li.append(box,t); ul.append(li);
+    });
+  }
+  fill($("#tr-arr"),arr,""); fill($("#tr-dep"),dep,"out");
+  const wrap=$("#tr-parties"); wrap.textContent="";
+  parties.forEach(p=>{
+    const c=el("div","card party"); c.append(el("h3",null,"👥 "+p.name));
+    if(p.people) c.append(el("div","row",p.people));
+    (p.stays||[]).forEach(st=>c.append(el("div","row","🏨 "+st)));
+    if(p.notes) c.append(el("div","row",p.notes));
+    wrap.append(c);
+  });
+}
+async function loadTravel(){
+  $("#menu-travel").classList.remove("hidden");
+  try{
+    const snap=await DB.doc("private/travel").get();
+    $("#travel-private").classList.add("hidden"); $("#travel-body").classList.remove("hidden");
+    renderTravel(snap.exists?snap.data():null);
+  }catch{ $("#travel-private").innerHTML='<p style="margin:0">Couldn\'t load travel plans just now.</p>'; }
+}
+
 /* ---------- boot ---------- */
 (async function boot(){
   route();
@@ -1446,6 +1512,7 @@ async function renderOwner(docs){
 
   // owner dashboard
   if(IS_OWNER){
+    loadTravel();
     $("#owner-panel").classList.remove("hidden");
     DB.collection("rsvps").onSnapshot(snap=>renderOwner(snap.docs),()=>{});
   }
